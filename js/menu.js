@@ -151,7 +151,6 @@ function createTreeMenu(api){
     hit.start();
   }
 
-  // Starting playback always requires a user action.
   function setVolume(){
     audio.volume=volume.valueAsNumber/100;
     syncEffectLevel();
@@ -170,6 +169,9 @@ function createTreeMenu(api){
   const defaultSong=audio.src;
   const defaultSongName=by('track-name').textContent;
   let custom=null,customUrl='',savedSong=null;
+  const musicPreference='christmas-tree-music-enabled';
+  let musicEnabled=true;
+  try{musicEnabled=localStorage.getItem(musicPreference)!=='off'}catch{}
   function musicState(){
     syncEffectLevel();
     const playing=!audio.paused&&!audio.error;
@@ -195,17 +197,43 @@ function createTreeMenu(api){
   function lockSong(on){
     by('pick-track').disabled=by('restore-track').disabled=remember.disabled=on;
   }
-  async function playSong(){
-    prepareBurst();
-    try{await audio.play()}
-    catch(e){if(e.name!=='AbortError')songMessage('播放失败，请重新选择音乐或恢复默认。')}
+  async function playSong(fromInteraction=false){
+    if(fromInteraction)prepareBurst();
+    try{
+      await audio.play();
+      if(!fromInteraction&&!audio.paused)prepareBurst();
+    }catch(e){
+      if(e.name!=='AbortError'&&(fromInteraction||e.name!=='NotAllowedError')){
+        songMessage('播放失败，请重新选择音乐或恢复默认。');
+      }
+    }
+  }
+  function clearMusicActivation(){
+    window.removeEventListener('click',activateMusic,true);
+    window.removeEventListener('keydown',activateMusic,true);
+  }
+  function activateMusic(event){
+    if(!musicEnabled||!audio.volume||!event.isTrusted||event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;
+    if(event.type==='keydown'&&['Escape','Tab','Shift'].includes(event.key))return;
+    if(event.target instanceof Element&&event.target.closest('#music-toggle,#track-play'))return;
+    clearMusicActivation();
+    if(audio.paused)void playSong(true);
+    else prepareBurst();
+  }
+  // Browsers that block audible autoplay can start it on the first page interaction.
+  if(musicEnabled){
+    window.addEventListener('click',activateMusic,true);
+    window.addEventListener('keydown',activateMusic,true);
   }
   for(const event of ['play','pause','error'])audio.addEventListener(event,musicState);
   music.onclick=trackPlay.onclick=async()=>{
+    clearMusicActivation();
+    musicEnabled=audio.paused;
+    try{localStorage.setItem(musicPreference,musicEnabled?'on':'off')}catch{}
     songMessage('');
     if(!audio.paused){audio.pause();if(page!=='more')notify('音乐已暂停');return}
     if(!audio.volume){volume.value=40;setVolume()}
-    await playSong();
+    await playSong(true);
     if(!audio.paused&&page!=='more')notify('音乐已播放 · 更多菜单可换音乐');
   };
 
@@ -288,10 +316,13 @@ function createTreeMenu(api){
     finally{songLabel();lockSong(false)}
   };
   lockSong(true);
-  songStore('get').then(file=>{
-    if(file)return changeSong(file,true);
-    lockSong(false);
-  }).catch(()=>lockSong(false));
+  songStore('get')
+    .then(file=>file?changeSong(file,true):undefined)
+    .catch(()=>{})
+    .finally(()=>{
+      lockSong(false);
+      if(musicEnabled&&audio.paused&&audio.volume)void playSong();
+    });
 
   function setStorage(save){
     keep=save&&local;
