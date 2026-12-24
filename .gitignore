@@ -1,0 +1,29 @@
+# This album also receives files saved from the browser.
+/img/*
+!/img/winter-[1-4].png
+
+# Local music and working files
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.aac
+*.ogg
+*.opus
+!/assets/winterlight.mp3
+*.dat
+*.zip
+*.part
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.pem
+*.key
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
