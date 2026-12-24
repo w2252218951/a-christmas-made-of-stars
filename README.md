@@ -4,7 +4,7 @@
 
 支持键鼠操作、摄像头手势、照片导入、爱心星云和自选配乐。项目附带四张 AI 冬景，启动后即可试玩。
 
-**[打开在线试玩](https://w2252218951.github.io/a-christmas-made-of-stars/)**
+**[打开在线试玩](https://xmas.sansai.cc/)**
 
 ## 快速开始
 
