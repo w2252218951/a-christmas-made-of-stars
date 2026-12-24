@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.png binary
+*.mp3 binary
+*.wasm binary
+*.task binary
+# Preserve the original bytes covered by the upstream checksums.
+vendor/mediapipe/** -text
