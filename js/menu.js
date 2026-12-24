@@ -117,9 +117,44 @@ function createTreeMenu(api){
     notify(!greeting?'已恢复原题字':api.inAlbum()?'回树点灯后显示祝福':'祝福已更新');
   };
 
+  let effects=null,effectLevel=null,burst=null;
+  function syncEffectLevel(){
+    if(effectLevel)effectLevel.gain.value=audio.paused||audio.muted||audio.error?0:audio.volume*.9;
+  }
+  function prepareBurst(){
+    const AudioContextType=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextType)return;
+    try{
+      if(!effects){
+        effects=new AudioContextType();
+        effectLevel=effects.createGain();
+        effectLevel.connect(effects.destination);
+        syncEffectLevel();
+        fetch('assets/starburst.mp3')
+          .then(response=>{
+            if(!response.ok)throw new Error('Starburst sound unavailable');
+            return response.arrayBuffer();
+          })
+          .then(data=>effects.decodeAudioData(data))
+          .then(buffer=>{burst=buffer})
+          .catch(()=>{});
+      }
+      if(effects.state!=='running')effects.resume().catch(()=>{});
+    }catch{}
+  }
+  function playBurst(){
+    if(!burst||effects?.state!=='running'||audio.paused||audio.muted||audio.error||!audio.volume)return;
+    const hit=effects.createBufferSource();
+    hit.buffer=burst;
+    hit.connect(effectLevel);
+    hit.onended=()=>hit.disconnect();
+    hit.start();
+  }
+
   // Starting playback always requires a user action.
   function setVolume(){
     audio.volume=volume.valueAsNumber/100;
+    syncEffectLevel();
     by('level').textContent=volume.value+'%';
   }
   try{
@@ -133,8 +168,10 @@ function createTreeMenu(api){
   };
   const picker=by('track-picker'),trackPlay=by('track-play'),remember=by('remember-track');
   const defaultSong=audio.src;
+  const defaultSongName=by('track-name').textContent;
   let custom=null,customUrl='',savedSong=null;
   function musicState(){
+    syncEffectLevel();
     const playing=!audio.paused&&!audio.error;
     music.setAttribute('aria-pressed',String(playing));
     music.title=playing?'暂停背景音乐':'播放背景音乐';
@@ -143,7 +180,7 @@ function createTreeMenu(api){
     trackPlay.querySelector('path').setAttribute('d',shapes[playing?'pause':'play']);
   }
   function songLabel(){
-    const name=custom?.name||'冬夜星光';
+    const name=custom?.name||defaultSongName;
     by('track-name').textContent=name;
     by('track-name').title=name;
     const saved=!!custom&&custom===savedSong;
@@ -159,6 +196,7 @@ function createTreeMenu(api){
     by('pick-track').disabled=by('restore-track').disabled=remember.disabled=on;
   }
   async function playSong(){
+    prepareBurst();
     try{await audio.play()}
     catch(e){if(e.name!=='AbortError')songMessage('播放失败，请重新选择音乐或恢复默认。')}
   }
@@ -437,6 +475,7 @@ function createTreeMenu(api){
   wake();
   return {
     busy:()=>busy||!!page,close,
+    playBurst,
     blob:id=>pending.get(id)?.file,
     load(ids){
       if(!ids)return current;
