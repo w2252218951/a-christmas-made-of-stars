@@ -22,19 +22,20 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 PAGE = 'index.html'
-MUSIC = 'assets/winterlight.mp3'
+MUSIC = 'assets/starlight-rhythm.mp3'
 GESTURES = 'js/gesture-controls.js'
 SCRIPTS = (GESTURES, 'js/gesture-tuning.js', 'js/gesture-worker.js', 'js/menu.js')
 MAX_PHOTO = 32 * 1024 * 1024
 
-MODEL_ASSETS = {
+DISK_ASSETS = {
+    'assets/starburst.mp3': 'audio/mpeg',
     'vendor/mediapipe/vision_bundle.mjs': 'text/javascript',
     'vendor/mediapipe/gesture_recognizer.task': 'application/octet-stream',
 }
 for suffix in ('', '_nosimd'):
     name = f'vendor/mediapipe/wasm/vision_wasm{suffix}_internal'
-    MODEL_ASSETS[name + '.js'] = 'text/javascript'
-    MODEL_ASSETS[name + '.wasm'] = 'application/wasm'
+    DISK_ASSETS[name + '.js'] = 'text/javascript'
+    DISK_ASSETS[name + '.wasm'] = 'application/wasm'
 
 TYPES = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
          '.webp': 'image/webp', '.avif': 'image/avif', '.bmp': 'image/bmp'}
@@ -168,8 +169,8 @@ class SceneHandler(BaseHTTPRequestHandler):
         file = srv.images.get(key)
         if file and regular(srv.album, directory=True):
             mime = TYPES[file.suffix.lower()]
-        elif key in MODEL_ASSETS:
-            file, mime = ROOT / key, MODEL_ASSETS[key]
+        elif key in DISK_ASSETS:
+            file, mime = ROOT / key, DISK_ASSETS[key]
         else:
             self.send_error(404)
             return

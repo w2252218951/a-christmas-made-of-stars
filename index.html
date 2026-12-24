@@ -213,7 +213,7 @@ body #hand-tuning{z-index:7}
     <div id="volume-box">
       <div id="track-row">
         <button id="track-play" data-icon="play" aria-label="播放背景音乐"></button>
-        <div><span id="track-name" dir="auto">冬夜星光</span><span id="track-kind">内置配乐 · 单曲循环</span></div>
+        <div><span id="track-name" dir="auto">星河跃动</span><span id="track-kind">内置配乐 · 单曲循环</span></div>
         <button id="pick-track" title="选择本地音乐文件">换音乐</button>
         <input id="track-picker" type="file" hidden accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus">
       </div>
@@ -269,7 +269,7 @@ body #hand-tuning{z-index:7}
 <div id="dedication" hidden><strong></strong><div></div></div>
 <div id="notice" role="status" hidden></div>
 <div id="drop-zone" hidden>松开鼠标，添加到相册</div>
-<audio id="soundtrack" src="assets/winterlight.mp3" preload="none" loop></audio>
+<audio id="soundtrack" src="assets/starlight-rhythm.mp3" preload="none" loop></audio>
 <script>
 /*
   A Christmas Made of Stars  |  星河圣诞树
@@ -2208,6 +2208,7 @@ function resetAlbum(){
 function beginAlbum(){
   if(arrival||stopped||memoryMode()||galaxyAt>=0||time<TREE_READY_AT)return false;
   album.stage='opening';album.start=time;
+  menu.playBurst();
   album.angle=album.bank=album.clock=0;
   album.direction=1;album.spin=-orbitSpeed;
   album.heart=album.heartGoal=album.zoom=album.zoomGoal=0;

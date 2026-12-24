@@ -10,7 +10,8 @@
 *.aac
 *.ogg
 *.opus
-!/assets/winterlight.mp3
+!/assets/starlight-rhythm.mp3
+!/assets/starburst.mp3
 *.dat
 *.zip
 *.part

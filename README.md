@@ -82,7 +82,7 @@ macOS 上如果网页已获准访问摄像头，但小窗仍收不到画面，�
 
 ### 音乐和祝福
 
-- 点击音符按钮播放内置配乐《冬夜星光》。打开「⋯ → 换音乐」可选择自己的音频，优先试 MP3 或 WAV。勾选「记住这首」后，曲目保存在当前浏览器，下次用同一浏览器和同一本机端口打开时可取回。点「恢复默认」会切回内置配乐，并清除记住的曲目。
+- 点击音符按钮播放内置配乐《星河跃动》。音乐开启时，散开星河也会播放一声短音效，两者共用音量。打开「⋯ → 换音乐」可选择自己的音频，优先试 MP3 或 WAV。勾选「记住这首」后，曲目保存在当前浏览器，再次访问同一站点时可取回。点「恢复默认」会切回内置配乐，并清除记住的曲目。
 - 打开「⋯ → 圣诞祝福」填写名字和寄语，点「应用祝福」。祝福保留在当前页面，回树点灯时也会显示。
 
 ### 数据存在哪里
@@ -114,9 +114,9 @@ macOS 上如果网页已获准访问摄像头，但小窗仍收不到画面，�
 | [index.html](index.html) | WebGL 2 星空场景、动画和界面 |
 | [js/](js/) | 菜单、手势判定、调参和识别 Worker |
 | [img/](img/) | 本机相册与四张 AI 冬景 |
-| [assets/](assets/) | 内置配乐 |
+| [assets/](assets/) | 内置配乐与星河展开音效 |
 | [vendor/mediapipe/](vendor/mediapipe/) | 离线手势模型、运行库与许可 |
 
 ## 素材与第三方组件
 
-项目由 AI 辅助制作。四幅冬景为 AI 生成图，内置配乐《冬夜星光》由 Sound 生成。随附的 MediaPipe Tasks Vision 版本为 0.10.21，组件许可、手势模型来源和文件校验值见 [LICENSE](vendor/mediapipe/LICENSE) 与 [sources.txt](vendor/mediapipe/sources.txt)。
+项目由 AI 辅助制作。四幅冬景为 AI 生成图，内置配乐《星河跃动》和星河展开音效由 Sound 生成。随附的 MediaPipe Tasks Vision 版本为 0.10.21，组件许可、手势模型来源和文件校验值见 [LICENSE](vendor/mediapipe/LICENSE) 与 [sources.txt](vendor/mediapipe/sources.txt)。
