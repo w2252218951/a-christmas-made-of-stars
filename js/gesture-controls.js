@@ -272,7 +272,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
   sample.width=sample.height=8;
   const pixels=sample.getContext('2d',{willReadFrequently:true});
   let serial=0,worker=null,enabled=false,timer=0,stream=null;
-  let pose='',swipePose='',since=0,lastAction=-Infinity,latched=false,pinchReady=false;
+  let pose='',swipePose='',since=0,lastAction=-Infinity,latched=false,pinchNeedsRelease=false;
   let palmUsed=false,noHandSince=null,lastHandAt=-Infinity;
   let guardFistUntil=-Infinity,fistX=0,fistY=0,pinchX=0,pinchY=0;
   const sweep=swipeTracker(settings);
@@ -370,11 +370,12 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     if(value!==pose){
       pose=value;since=t;latched=false;
       fistX=centerX;fistY=centerY;
+      pinchX=centerX;pinchY=centerY;
     }
     if(pose==='pinch')guardFistUntil=t+520;
+    if(hands.length===1&&gap>=pinchReleaseGap)pinchNeedsRelease=false;
     if(direction){
       const action=direction<0?'left':'right';
-      pinchReady=false;
       if(onGesture(action)!==false){
         swipePose=action;
         lastAction=t;status.candidate(action);status.action(action);
@@ -386,26 +387,22 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     // hold from fingertip contact, restarting it if the palm is still moving.
     if(hands.length!==1)swipePose='';
     const followPinch=!!swipePose&&pose==='pinch';
-    const drift=pinchReady&&Math.hypot(centerX-pinchX,centerY-pinchY)>.068;
-    if(followPinch){
-      if(!pinchReady||drift){
-        pinchReady=true;pinchX=centerX;pinchY=centerY;since=t;
-      }
-    }else if(settled&&canSwipe&&gap>=pinchReleaseGap){
-      pinchReady=true;pinchX=centerX;pinchY=centerY;
-    }else if(hands.length!==1||pose==='fist'||waiting||drift)pinchReady=false;
+    if(pose==='pinch'&&Math.hypot(centerX-pinchX,centerY-pinchY)>.068){
+      pinchX=centerX;pinchY=centerY;since=t;
+    }
     if(!waiting)swipePose='';
     const shown=swipePose&&!followPinch?swipePose:value;
     const hint=swipePose&&!followPinch?'可直接捏合放大':
                tree&&value==='fist'?'当前为树态，张掌可散开':
                !tree&&shown==='open'?'左右挥动可换片':
-               !tree&&shown==='pinch'&&!pinchReady&&!latched?'先分开拇指和食指再捏合':'';
+               !tree&&shown==='pinch'&&!latched
+                 ?(pinchNeedsRelease?'先分开拇指和食指再捏合':'停稳并保持捏合'):'';
     status.candidate(shown,hint);
     tuning.report(hand,waiting&&!followPinch,gap,shown);
 
     if((pose==='pinch'||pose==='heart')&&!settled&&!followPinch)return;
     if(pose==='open'&&(palmUsed||!tree))return;
-    if(pose==='pinch'&&(!pinchReady||t<releaseAt))return;
+    if(pose==='pinch'&&(pinchNeedsRelease||t<releaseAt))return;
     if(pose==='fist'){
       if(waiting||t<guardFistUntil||Math.hypot(centerX-fistX,centerY-fistY)>.12){
         since=t;fistX=centerX;fistY=centerY;return;
@@ -417,13 +414,13 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     if(onGesture(pose)===false)return;
     latched=true;
     palmUsed=pose==='open';
-    if(pose==='pinch'){pinchReady=false;swipePose='';releaseAt=t+520}
+    if(pose==='pinch'){pinchNeedsRelease=true;swipePose='';releaseAt=t+520}
     lastAction=t;
     status.action(pose);
   }
   function clearMotion(){
     motionEpoch++;
-    pose=swipePose='';latched=pinchReady=false;
+    pose=swipePose='';latched=false;
     sweep.clear();
   }
   function stop(code='off', error){
@@ -448,7 +445,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     const id=++serial;
     enabled=true;onEnabled(true);
     status.preview(true);
-    palmUsed=false;noHandSince=null;
+    palmUsed=pinchNeedsRelease=false;noHandSince=null;
     frameStatus='ready';lastSampleAt=-Infinity;blackSamples=0;
     status.show('request');
     let failure='camera_error';
