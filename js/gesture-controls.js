@@ -272,6 +272,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
   sample.width=sample.height=8;
   const pixels=sample.getContext('2d',{willReadFrequently:true});
   let serial=0,worker=null,pageRecognizer=null,enabled=false,timer=0,stream=null;
+  let pageModelDownload=null;
   let pose='',swipePose='',since=0,lastAction=-Infinity,latched=false,pinchNeedsRelease=false;
   let palmUsed=false,noHandSince=null,lastHandAt=-Infinity;
   let guardFistUntil=-Infinity,fistX=0,fistY=0,pinchX=0,pinchY=0;
@@ -436,6 +437,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     status.source('');
     status.show(code);
     tuning.report();
+    pageModelDownload?.abort();pageModelDownload=null;
     pageRecognizer?.close();pageRecognizer=null;
     if(error)console.warn('[手势]',String(error));
   }
@@ -470,7 +472,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     status.show('loading');
     let modelReady=false,issuedEpoch=-1,readOnPage;
     const modelTimeout=()=>{if(serial===id)stop('model_timeout')};
-    initializing=setTimeout(modelTimeout,modelInitTimeout);
+    initializing=setTimeout(()=>usePageModel('后台模型初始化超时'),modelInitTimeout);
     lastFrameAt=performance.now();
 
     function ready(){
@@ -501,16 +503,19 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
       status.detection(0);status.show('loading');
       console.warn('[手势] 后台模型失败，改用页面识别',String(error));
       initializing=setTimeout(modelTimeout,modelInitTimeout);
+      const download=new AbortController();
+      pageModelDownload=download;
       try{
-        const model=await import('./gesture-recognizer.mjs');
+        const model=await import('./gesture-recognizer.mjs?v=bed93bf');
         if(serial!==id)return;
         // A page canvas also works where a Worker cannot create a WebGL canvas.
-        const recognizer=await model.createHandRecognizer(document.createElement('canvas'));
+        const recognizer=await model.createHandRecognizer(document.createElement('canvas'),download);
         if(serial!==id){recognizer.close();return}
         pageRecognizer=recognizer;readOnPage=model.readHands;
         ready();
         pump();
       }catch(e){if(serial===id)stop('model_error',e)}
+      finally{if(pageModelDownload===download)pageModelDownload=null}
     }
 
     async function pump(){
@@ -555,7 +560,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     }
 
     try{
-      const activeWorker=new Worker('js/gesture-worker.js?v=a1e1153');
+      const activeWorker=new Worker('js/gesture-worker.js?v=bed93bf');
       worker=activeWorker;
       activeWorker.onerror=e=>{if(worker===activeWorker)usePageModel(e.message)};
       activeWorker.onmessage=({data})=>{

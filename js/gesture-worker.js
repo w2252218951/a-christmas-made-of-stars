@@ -4,7 +4,7 @@ self.onmessage = async ({data}) => {
   const image = data.image;
   try {
     if (!image) {
-      const model = await import('./gesture-recognizer.mjs');
+      const model = await import('./gesture-recognizer.mjs?v=bed93bf');
       recognizer = await model.createHandRecognizer();
       readHands = model.readHands;
       self.postMessage({ready:true});
