@@ -271,7 +271,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
   const sample=document.createElement('canvas');
   sample.width=sample.height=8;
   const pixels=sample.getContext('2d',{willReadFrequently:true});
-  let serial=0,worker=null,enabled=false,timer=0,stream=null;
+  let serial=0,worker=null,pageRecognizer=null,enabled=false,timer=0,stream=null;
   let pose='',swipePose='',since=0,lastAction=-Infinity,latched=false,pinchNeedsRelease=false;
   let palmUsed=false,noHandSince=null,lastHandAt=-Infinity;
   let guardFistUntil=-Infinity,fistX=0,fistY=0,pinchX=0,pinchY=0;
@@ -435,6 +435,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     status.source('');
     status.show(code);
     tuning.report();
+    pageRecognizer?.close();pageRecognizer=null;
     if(error)console.warn('[手势]',String(error));
   }
   async function toggle(){
@@ -448,7 +449,6 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     palmUsed=pinchNeedsRelease=false;noHandSince=null;
     frameStatus='ready';lastSampleAt=-Infinity;blackSamples=0;
     status.show('request');
-    let failure='camera_error';
     try {
       const source=await navigator.mediaDevices.getUserMedia({
         audio:false,video:{width:{ideal:480},height:{ideal:360},frameRate:{ideal:18},facingMode:'user'}
@@ -460,71 +460,113 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
       status.show('connected');
       track.onended=()=>{if(serial===id)stop('ended')};
       await video.play();
-      if(id!==serial)return;
-      failure='model_error';
-      status.show('loading');
-      worker=new Worker('js/gesture-worker.js');
-      let modelReady=false,issuedEpoch=-1;
-      initializing=setTimeout(()=>{if(serial===id)stop('model_timeout')},30000);
-      lastFrameAt=performance.now();
-      async function pump(){
-        if(serial!==id)return;
-        if(document.hidden){
-          clearMotion();status.detection(0);status.show('paused');
-          timer=setTimeout(pump,160);return;
-        }
-        if(video.readyState<2||!video.videoWidth||!video.videoHeight||video.currentTime===lastVideoTime){
-          if(performance.now()-lastFrameAt>1600){
-            status.clearView();status.detection(0);status.show('waiting');
-          }
-          timer=setTimeout(pump,video.readyState>=2?24:64);return;
-        }
-        try{
-          captureFrame();
-          if(!modelReady||!running()){
-            if(modelReady){clearMotion();status.detection(0);status.show('paused')}
-            status.draw(captured);
-            timer=setTimeout(pump,modelReady?140:95);
-            return;
-          }
-          issuedEpoch=motionEpoch;
-          const image=await createImageBitmap(captured);
-          if(serial!==id){image.close();return}
-          if(issuedEpoch!==motionEpoch||!running()||document.hidden){
-            image.close();timer=setTimeout(pump,85);return;
-          }
-          worker.postMessage({image,time:lastFrameAt},[image]);
-          frameTimeout=setTimeout(()=>{if(serial===id)stop('model_timeout')},3500);
-        }catch(e){if(serial===id)stop('camera_error',e)}
-      }
-      worker.onerror=e=>{if(id===serial)stop('model_error',e.message)};
-      worker.onmessage=({data})=>{
-        if(id!==serial)return;
-        if(data.error){stop('model_error',data.error);return}
-        if(data.ready){
-          modelReady=true;clearTimeout(initializing);status.show('ready');return;
-        }
-        clearTimeout(frameTimeout);
-        const elapsed=performance.now()-data.time;
-        const current=issuedEpoch===motionEpoch&&running()&&!document.hidden;
-        if(current&&elapsed<=maxReplyAge){
-          status.draw(captured,data.hands);
-          status.detection(data.hands.length);
-          reportFrame(captured,lastFrameAt);
-          interpret(data.hands,data.time,captured.width/captured.height);
-        }else if(!document.hidden){
-          status.draw(captured);
-          status.detection(0);
-          status.show(current?'slow':'paused');
-        }
-        timer=setTimeout(pump,Math.max(7,sampleInterval-elapsed));
-      };
-      worker.postMessage({init:true});
-      pump();
     }catch(e){
       const cameraErrors={NotAllowedError:'permission',NotFoundError:'not_found',NotReadableError:'not_readable'};
-      if(id===serial)stop(cameraErrors[e.name]||failure,e);
+      if(id===serial)stop(cameraErrors[e.name]||'camera_error',e);
+      return;
     }
+    if(id!==serial)return;
+    status.show('loading');
+    let modelReady=false,issuedEpoch=-1,readOnPage;
+    const modelTimeout=()=>{if(serial===id)stop('model_timeout')};
+    initializing=setTimeout(modelTimeout,30000);
+    lastFrameAt=performance.now();
+
+    function ready(){
+      modelReady=true;clearTimeout(initializing);status.show('ready');
+    }
+
+    function receive(hands,time){
+      const elapsed=performance.now()-time;
+      const current=issuedEpoch===motionEpoch&&running()&&!document.hidden;
+      if(current&&elapsed<=maxReplyAge){
+        status.draw(captured,hands);
+        status.detection(hands.length);
+        reportFrame(captured,lastFrameAt);
+        interpret(hands,time,captured.width/captured.height);
+      }else if(!document.hidden){
+        status.draw(captured);
+        status.detection(0);
+        status.show(current?'slow':'paused');
+      }
+      timer=setTimeout(pump,readOnPage?100:Math.max(7,sampleInterval-elapsed));
+    }
+
+    async function usePageModel(error){
+      if(serial!==id)return;
+      worker?.terminate();worker=null;
+      clearTimeout(timer);clearTimeout(frameTimeout);clearTimeout(initializing);
+      clearMotion();modelReady=false;
+      status.detection(0);status.show('loading');
+      console.warn('[手势] 后台模型失败，改用页面识别',String(error));
+      initializing=setTimeout(modelTimeout,30000);
+      try{
+        const model=await import('./gesture-recognizer.mjs');
+        if(serial!==id)return;
+        // A page canvas also works where a Worker cannot create a WebGL canvas.
+        const recognizer=await model.createHandRecognizer(document.createElement('canvas'));
+        if(serial!==id){recognizer.close();return}
+        pageRecognizer=recognizer;readOnPage=model.readHands;
+        ready();
+        pump();
+      }catch(e){if(serial===id)stop('model_error',e)}
+    }
+
+    async function pump(){
+      if(serial!==id)return;
+      if(document.hidden){
+        clearMotion();status.detection(0);status.show('paused');
+        timer=setTimeout(pump,160);return;
+      }
+      if(video.readyState<2||!video.videoWidth||!video.videoHeight||video.currentTime===lastVideoTime){
+        if(performance.now()-lastFrameAt>1600){
+          status.clearView();status.detection(0);status.show('waiting');
+        }
+        timer=setTimeout(pump,video.readyState>=2?24:64);return;
+      }
+      try{captureFrame()}catch(e){stop('camera_error',e);return}
+      if(!modelReady||!running()){
+        if(modelReady){clearMotion();status.detection(0);status.show('paused')}
+        status.draw(captured);
+        timer=setTimeout(pump,modelReady?140:95);
+        return;
+      }
+      issuedEpoch=motionEpoch;
+      if(readOnPage){
+        try{receive(readOnPage(pageRecognizer,captured,lastFrameAt),lastFrameAt)}
+        catch(e){stop('model_error',e)}
+        return;
+      }
+      const activeWorker=worker;
+      let image;
+      try{
+        image=await createImageBitmap(captured);
+        if(serial!==id||worker!==activeWorker){image.close();return}
+        if(issuedEpoch!==motionEpoch||!running()||document.hidden){
+          image.close();timer=setTimeout(pump,85);return;
+        }
+        activeWorker.postMessage({image,time:lastFrameAt},[image]);
+        frameTimeout=setTimeout(modelTimeout,3500);
+      }catch(e){
+        image?.close();
+        if(worker===activeWorker)usePageModel(e);
+      }
+    }
+
+    try{
+      const activeWorker=new Worker('js/gesture-worker.js?v=78e37ba');
+      worker=activeWorker;
+      activeWorker.onerror=e=>{if(worker===activeWorker)usePageModel(e.message)};
+      activeWorker.onmessage=({data})=>{
+        if(worker!==activeWorker)return;
+        if(data.error){usePageModel(data.error);return}
+        if(data.ready){ready();return}
+        clearTimeout(frameTimeout);
+        receive(data.hands,data.time);
+      };
+      activeWorker.postMessage({init:true});
+      pump();
+    }catch(e){usePageModel(e)}
   }
   window.addEventListener('pagehide',()=>{if(enabled)stop()});
   return {toggle,clearMotion,toggleTuning:tuning.toggle,hideTuning:tuning.hide};
