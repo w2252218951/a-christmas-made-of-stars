@@ -281,6 +281,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
   let frameStatus='ready',lastFrameAt=0,lastSampleAt=-Infinity,blackSamples=0;
   const sampleInterval=68;
   const maxReplyAge=960;
+  const modelInitTimeout=120000;
   const pinchReleaseGap=.39;
   const dist=handDistance;
 
@@ -469,7 +470,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     status.show('loading');
     let modelReady=false,issuedEpoch=-1,readOnPage;
     const modelTimeout=()=>{if(serial===id)stop('model_timeout')};
-    initializing=setTimeout(modelTimeout,30000);
+    initializing=setTimeout(modelTimeout,modelInitTimeout);
     lastFrameAt=performance.now();
 
     function ready(){
@@ -499,7 +500,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
       clearMotion();modelReady=false;
       status.detection(0);status.show('loading');
       console.warn('[手势] 后台模型失败，改用页面识别',String(error));
-      initializing=setTimeout(modelTimeout,30000);
+      initializing=setTimeout(modelTimeout,modelInitTimeout);
       try{
         const model=await import('./gesture-recognizer.mjs');
         if(serial!==id)return;
@@ -554,7 +555,7 @@ function memoryHands(onGesture, running, canOpen, onEnabled) {
     }
 
     try{
-      const activeWorker=new Worker('js/gesture-worker.js?v=78e37ba');
+      const activeWorker=new Worker('js/gesture-worker.js?v=a1e1153');
       worker=activeWorker;
       activeWorker.onerror=e=>{if(worker===activeWorker)usePageModel(e.message)};
       activeWorker.onmessage=({data})=>{
